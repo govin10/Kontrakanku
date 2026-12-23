@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/pengeluaran.php';
 require_once __DIR__ . '/includes/auth.php';
 requireLogin();
 
@@ -9,23 +10,7 @@ $userId = currentUserId();
 
 // Input pengeluaran (penghuni juga bisa input)
 $msg = $msgType = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'add_pengeluaran') {
-    $namaItem   = trim($_POST['nama_item']  ?? '');
-    $jumlah     = (float)($_POST['jumlah']  ?? 0);
-    $keterangan = trim($_POST['keterangan'] ?? '');
-    $tanggal    = $_POST['tanggal'] ?? date('Y-m-d');
-    if (empty($namaItem) || $jumlah <= 0) {
-        $msg = 'Nama item dan jumlah wajib diisi dengan benar.';
-        $msgType = 'danger';
-    } else {
-        $stmt = $db->prepare(
-            "INSERT INTO pengeluaran (nama_item, jumlah, keterangan, tanggal, input_by) VALUES (?,?,?,?,?)"
-        );
-        $stmt->execute([$namaItem, $jumlah, $keterangan ?: null, $tanggal, $userId]);
-        $msg = 'Pengeluaran berhasil ditambahkan!';
-        $msgType = 'success';
-    }
-}
+[$msg, $msgType] = tambahPengeluaranPenghuni($_SERVER, $_POST, $db, $userId);
 
 // Filter
 $filterBulan = (int)($_GET['bulan'] ?? date('n'));

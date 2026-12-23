@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../includes/pengeluaran.php';
 require_once __DIR__ . '/../includes/auth.php';
 requireAdmin();
 
@@ -8,30 +9,7 @@ $db  = getDB();
 $msg = $msgType = '';
 
 // Handle POST: tambah/hapus pengeluaran
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $action = $_POST['action'] ?? '';
-
-    if ($action === 'add') {
-        $namaItem   = trim($_POST['nama_item']  ?? '');
-        $jumlah     = (float)($_POST['jumlah']  ?? 0);
-        $keterangan = trim($_POST['keterangan'] ?? '');
-        $tanggal    = $_POST['tanggal'] ?? date('Y-m-d');
-
-        if (empty($namaItem) || $jumlah <= 0) {
-            $msg = 'Nama item dan jumlah wajib diisi.'; $msgType = 'danger';
-        } else {
-            $db->prepare(
-                "INSERT INTO pengeluaran (nama_item, jumlah, keterangan, tanggal, input_by) VALUES (?,?,?,?,?)"
-            )->execute([$namaItem, $jumlah, $keterangan ?: null, $tanggal, currentUserId()]);
-            $msg = 'Pengeluaran berhasil ditambahkan!'; $msgType = 'success';
-        }
-    }
-
-    if ($action === 'delete' && isset($_POST['id'])) {
-        $db->prepare("DELETE FROM pengeluaran WHERE id=?")->execute([(int)$_POST['id']]);
-        $msg = 'Pengeluaran berhasil dihapus.'; $msgType = 'success';
-    }
-}
+[$msg, $msgType] = kelolaPengeluaranAdmin($_SERVER, $_POST, $db);
 
 // Filter
 $filterBulan = (int)($_GET['bulan'] ?? date('n'));

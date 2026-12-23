@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/login.php';
 if (isset($_SESSION['user_id'])) {
     if ($_SESSION['role'] === 'admin') redirect('/admin/dashboard.php');
     else redirect('/dashboard.php');
@@ -18,41 +19,9 @@ if (isset($_GET['err'])) {
 if (isset($_GET['registered'])) $success = 'Registrasi berhasil! Silakan login.';
 if (isset($_GET['registered_admin'])) $success = 'Registrasi Admin berhasil! Silakan masuk dengan akun admin Anda.';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email    = trim($_POST['email']    ?? '');
-    $password = trim($_POST['password'] ?? '');
-
-    if (empty($email) || empty($password)) {
-        $error = 'Email dan password wajib diisi.';
-    } else {
-        try {
-            $db   = getDB();
-            $stmt = $db->prepare("SELECT * FROM users WHERE email = ? LIMIT 1");
-            $stmt->execute([$email]);
-            $user = $stmt->fetch();
-
-            if ($user && password_verify($password, $user['password'])) {
-                if ($user['status'] === 'nonaktif') {
-                    $error = 'Akun Anda telah dinonaktifkan. Hubungi admin.';
-                } else {
-                    $_SESSION['user_id'] = $user['id'];
-                    $_SESSION['nama']    = $user['nama'];
-                    $_SESSION['email']   = $user['email'];
-                    $_SESSION['role']    = $user['role'];
-                    $_SESSION['status']  = $user['status'];
-                    $_SESSION['kamar']   = $user['nomor_kamar'];
-
-                    if ($user['role'] === 'admin') redirect('/admin/dashboard.php');
-                    else redirect('/dashboard.php');
-                }
-            } else {
-                $error = 'Email atau password salah.';
-            }
-        } catch (Exception $e) {
-            $error = 'Terjadi kesalahan server.';
-        }
-    }
-}
+[$pesanError, $tujuan] = prosesLogin($_SERVER, $_POST, 'getDB', $_SESSION);
+if ($tujuan !== null) redirect($tujuan);
+if ($pesanError !== '') $error = $pesanError;
 ?>
 <!DOCTYPE html>
 <html lang="id">

@@ -11,6 +11,14 @@
     </testsuites>
     <source>
         <include>
+            <file>includes/login.php</file>
+            <file>includes/register.php</file>
+            <file>includes/lupa_password.php</file>
+            <file>includes/reset_password.php</file>
+            <file>includes/biaya.php</file>
+            <file>includes/status_pembayaran.php</file>
+            <file>includes/pengeluaran.php</file>
+            <file>includes/notifikasi.php</file>
             <file>includes/hapus_pengguna.php</file>
         </include>
     </source>

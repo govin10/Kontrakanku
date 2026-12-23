@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/notifikasi.php';
 require_once __DIR__ . '/includes/auth.php';
 requireLogin();
 
@@ -8,14 +9,8 @@ $db     = getDB();
 $userId = currentUserId();
 
 // Mark as read
-if (isset($_GET['mark_all'])) {
-    $db->prepare("UPDATE notifikasi SET is_read = 1 WHERE user_id = ?")->execute([$userId]);
-    redirect('/notifikasi.php');
-}
-if (isset($_GET['read'])) {
-    $db->prepare("UPDATE notifikasi SET is_read = 1 WHERE id = ? AND user_id = ?")->execute([(int)$_GET['read'], $userId]);
-    redirect('/notifikasi.php');
-}
+$tujuan = tandaiNotifikasiDibaca($_GET, $db, $userId);
+if ($tujuan !== null) redirect($tujuan);
 
 // Daftar notifikasi
 $stmt = $db->prepare(

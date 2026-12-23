@@ -1,73 +1,24 @@
 <?php
 session_start();
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../includes/status_pembayaran.php';
 require_once __DIR__ . '/../includes/auth.php';
 requireAdmin();
 
 $db = getDB();
 
 // Handle: update status pembayaran — ALWAYS UPSERT + PRG redirect
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_status') {
-    $userId   = (int)$_POST['user_id'];
-    $biayaId  = (int)$_POST['biaya_id'];
-    $status   = ($_POST['status'] ?? '') === 'lunas' ? 'lunas' : 'belum';
-    $tglBayar = ($status === 'lunas') ? (trim($_POST['tanggal_bayar'] ?? '') ?: date('Y-m-d')) : null;
-    $ket      = trim($_POST['keterangan'] ?? '');
-    $fBulan   = (int)($_POST['filter_bulan'] ?? date('n'));
-    $fTahun   = (int)($_POST['filter_tahun'] ?? date('Y'));
-
-    if ($userId > 0 && $biayaId > 0) {
-        // Selalu gunakan UPSERT — jauh lebih aman & andal
-        $db->prepare(
-            "INSERT INTO pembayaran (user_id, biaya_id, status, tanggal_bayar, keterangan, updated_by)
-             VALUES (?, ?, ?, ?, ?, ?)
-             ON DUPLICATE KEY UPDATE
-                status        = VALUES(status),
-                tanggal_bayar = VALUES(tanggal_bayar),
-                keterangan    = VALUES(keterangan),
-                updated_by    = VALUES(updated_by)"
-        )->execute([$userId, $biayaId, $status, $tglBayar, $ket ?: null, currentUserId()]);
-
-        // Cek & sinkronkan otomatis ke pengeluaran jika semua penghuni aktif telah lunas
-        $sync = syncBiayaToPengeluaranIfAllLunas($db, $biayaId);
-        if ($sync['action'] === 'inserted') {
-            header("Location: pembayaran.php?bulan={$fBulan}&tahun={$fTahun}&all_lunas=1&auto_count={$sync['count']}");
-            exit;
-        } elseif ($sync['action'] === 'removed') {
-            header("Location: pembayaran.php?bulan={$fBulan}&tahun={$fTahun}&auto_removed=1");
-            exit;
-        }
-    }
-
-    // PRG: redirect agar refresh browser tidak re-submit & penghuni langsung lihat update
-    header("Location: pembayaran.php?bulan={$fBulan}&tahun={$fTahun}&updated=1");
+$url = updateStatusPembayaran($_SERVER, $_POST, $db, 'syncBiayaToPengeluaranIfAllLunas');
+if ($url !== null) {
+    header('Location: ' . $url);
     exit;
 }
 
 // Handle: Tandai Semua Lunas sekaligus
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'mark_all_lunas') {
-    $biayaId = (int)$_POST['biaya_id'];
-    $fBulan  = (int)($_POST['filter_bulan'] ?? date('n'));
-    $fTahun  = (int)($_POST['filter_tahun'] ?? date('Y'));
-
-    if ($biayaId > 0) {
-        $penghuni = $db->query("SELECT id FROM users WHERE role='penghuni' AND status='aktif'")->fetchAll();
-        $ins = $db->prepare(
-            "INSERT INTO pembayaran (user_id, biaya_id, status, tanggal_bayar, updated_by)
-             VALUES (?, ?, 'lunas', CURDATE(), ?)
-             ON DUPLICATE KEY UPDATE
-                status        = 'lunas',
-                tanggal_bayar = COALESCE(tanggal_bayar, CURDATE()),
-                updated_by    = VALUES(updated_by)"
-        );
-        foreach ($penghuni as $p) {
-            $ins->execute([$p['id'], $biayaId, currentUserId()]);
-        }
-
-        $sync = syncBiayaToPengeluaranIfAllLunas($db, $biayaId);
-        header("Location: pembayaran.php?bulan={$fBulan}&tahun={$fTahun}&all_lunas=1&auto_count={$sync['count']}");
-        exit;
-    }
+$url = tandaiSemuaLunas($_SERVER, $_POST, $db, 'syncBiayaToPengeluaranIfAllLunas');
+if ($url !== null) {
+    header('Location: ' . $url);
+    exit;
 }
 
 $msg = $msgType = '';

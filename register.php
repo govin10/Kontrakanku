@@ -1,47 +1,14 @@
 <?php
 session_start();
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/register.php';
 if (isset($_SESSION['user_id'])) redirect('/dashboard.php');
 
 $error   = '';
 $success = '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $nama     = trim($_POST['nama']          ?? '');
-    $email    = trim($_POST['email']         ?? '');
-    $password = trim($_POST['password']      ?? '');
-    $konfirm  = trim($_POST['konfirm_pass']  ?? '');
-    $kamar    = trim($_POST['nomor_kamar']   ?? '');
-
-    if (empty($nama) || empty($email) || empty($password) || empty($kamar)) {
-        $error = 'Semua field wajib diisi.';
-    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $error = 'Format email tidak valid.';
-    } elseif (strlen($password) < 6) {
-        $error = 'Password minimal 6 karakter.';
-    } elseif ($password !== $konfirm) {
-        $error = 'Konfirmasi password tidak cocok.';
-    } else {
-        try {
-            $db   = getDB();
-            $check = $db->prepare("SELECT id FROM users WHERE email = ?");
-            $check->execute([$email]);
-            if ($check->fetch()) {
-                $error = 'Email sudah terdaftar. Gunakan email lain.';
-            } else {
-                $hash = password_hash($password, PASSWORD_BCRYPT);
-                $stmt = $db->prepare(
-                    "INSERT INTO users (nama, email, password, role, nomor_kamar, status)
-                     VALUES (?, ?, ?, 'penghuni', ?, 'aktif')"
-                );
-                $stmt->execute([$nama, $email, $hash, $kamar]);
-                redirect('/login.php?registered=1');
-            }
-        } catch (Exception $e) {
-            $error = 'Terjadi kesalahan server.';
-        }
-    }
-}
+[$error, $tujuan] = prosesRegister($_SERVER, $_POST, 'getDB');
+if ($tujuan !== null) redirect($tujuan);
 ?>
 <!DOCTYPE html>
 <html lang="id">
